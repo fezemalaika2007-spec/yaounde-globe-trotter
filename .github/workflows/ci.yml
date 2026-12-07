@@ -24,11 +24,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r services/recommendation-service/requirements.txt pytest
 
-      - name: Run Global Image Deduplication & Seed Tests
+      - name: Run Recommendation Service Tests
         run: |
           cd services/recommendation-service
-          python -m pytest tests/test_no_duplicate_real_images.py -v
-          python -m pytest tests/test_recommendations.py -v
+          python -m pytest tests/ -v
 
       - name: Run User Service Tests
         run: |

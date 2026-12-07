@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'api_service.dart';
+import 'notification_provider.dart';
 
 /// Application-level authentication state.
 ///
@@ -27,10 +28,11 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Check whether a stored token exists (e.g. when the app starts).
+  /// Check whether a valid, non-expired stored token exists.
   Future<void> checkAuthStatus() async {
-    final token = await _api.getToken();
-    _isLoggedIn = token != null;
+    final username = await _api.getChatUsername();
+    _username = username;
+    _isLoggedIn = username != null;
     notifyListeners();
   }
 
@@ -85,12 +87,14 @@ class AuthProvider extends ChangeNotifier {
   /// Log in with a Google ID token or Access token.
   Future<void> googleLogin({String? idToken, String? accessToken}) async {
     await _api.googleLogin(idToken: idToken, accessToken: accessToken);
+    _username = await _api.getChatUsername();
     _isLoggedIn = true;
     notifyListeners();
   }
 
   /// Log out: clear the stored token.
   Future<void> logout() async {
+    NotificationProvider().stopPolling();
     await _api.deleteToken();
     _username = null;
     _isLoggedIn = false;

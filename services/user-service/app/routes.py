@@ -5,12 +5,10 @@ Routes:
   POST /login              – Authenticate and return a JWT
   GET  /internal/users/<id>/preferences – Internal: fetch user preferences by ID
 """
-import uuid
 import datetime
 import json
 import os
-import random
-import string
+import secrets
 
 import jwt
 import psycopg2
@@ -109,7 +107,7 @@ def register():
         return jsonify({"error": "email already registered"}), 409
 
     # Generate a 6-digit verification code.
-    verification_code = "".join(random.choices(string.digits, k=6))
+    verification_code = "".join(str(secrets.randbelow(10)) for _ in range(6))
     password_hash = generate_password_hash(password)
     user = create_user_with_email(
         username, password_hash, email, preferences,
@@ -176,7 +174,7 @@ def resend_code():
     if user.get("is_verified"):
         return jsonify({"message": "user is already verified"}), 200
 
-    verification_code = "".join(random.choices(string.digits, k=6))
+    verification_code = "".join(str(secrets.randbelow(10)) for _ in range(6))
     set_verification_code(user["username"], verification_code)
 
     send_email(
@@ -217,7 +215,7 @@ def forgot_password():
             "message": "If an account exists with that username or email, a reset code has been sent to your email."
         }), 200
 
-    reset_code = "".join(random.choices(string.digits, k=6))
+    reset_code = "".join(str(secrets.randbelow(10)) for _ in range(6))
     expires_at = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=1)
     set_reset_code(user["username"], reset_code, expires_at.isoformat())
 
@@ -246,6 +244,9 @@ def reset_password():
 
     if not identifier or not code or not new_password:
         return jsonify({"error": "username/email, reset code, and new password are required"}), 400
+
+    if len(new_password) < 6:
+        return jsonify({"error": "password must be at least 6 characters"}), 400
 
     password_hash = generate_password_hash(new_password)
     if verify_reset_code_and_update_password(identifier, code, password_hash):
@@ -284,7 +285,11 @@ def google_auth():
             )
             if resp.status_code == 200:
                 info = resp.json()
-                email = info.get("email", "").strip()
+                expected_aud = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+                aud_ok = not expected_aud or info.get("aud") == expected_aud
+                verified = info.get("email_verified") not in (False, "false", "False")
+                if aud_ok and verified:
+                    email = info.get("email", "").strip()
         except requests.exceptions.RequestException:
             pass
 
@@ -298,7 +303,8 @@ def google_auth():
             )
             if resp.status_code == 200:
                 info = resp.json()
-                email = info.get("email", "").strip()
+                if info.get("email_verified") in (True, "true", "True", None):
+                    email = info.get("email", "").strip()
         except requests.exceptions.RequestException:
             pass
 
@@ -312,6 +318,8 @@ def google_auth():
     if existing:
         username = existing["username"]
     else:
+        if get_user_by_username(username):
+            username = f"{username}_{secrets.token_hex(3)}"
         user = create_google_user(username, email, [])
         username = user["username"]
 

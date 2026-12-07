@@ -25,6 +25,7 @@ class _NotificationBellState extends State<NotificationBell> {
   @override
   void dispose() {
     _notifProvider.removeListener(_onNotifChange);
+    _notifProvider.stopPolling();
     super.dispose();
   }
 
@@ -105,6 +106,7 @@ class _NotificationPanelSheetState extends State<_NotificationPanelSheet> {
   @override
   void dispose() {
     _notifProvider.removeListener(_onNotifChange);
+    _notifProvider.stopPolling();
     super.dispose();
   }
 

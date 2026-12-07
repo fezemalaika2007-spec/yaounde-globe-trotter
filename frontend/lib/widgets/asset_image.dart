@@ -5,6 +5,8 @@ class AssetImageWidget extends StatelessWidget {
   final double? width;
   final double? height;
   final BoxFit fit;
+  final AlignmentGeometry alignment;
+  final FilterQuality filterQuality;
   final IconData fallbackIcon;
 
   const AssetImageWidget({
@@ -13,6 +15,8 @@ class AssetImageWidget extends StatelessWidget {
     this.width,
     this.height,
     this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.filterQuality = FilterQuality.medium,
     this.fallbackIcon = Icons.landscape_outlined,
   });
 
@@ -24,7 +28,8 @@ class AssetImageWidget extends StatelessWidget {
       width: width,
       height: height,
       fit: fit,
-      filterQuality: FilterQuality.medium,
+      alignment: alignment,
+      filterQuality: filterQuality,
       errorBuilder: (context, error, stackTrace) => Container(
         width: width,
         height: height,

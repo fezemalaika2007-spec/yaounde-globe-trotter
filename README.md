@@ -156,7 +156,7 @@ builds and serves the Flutter web bundle on `http://localhost:8080`. It connects
 to the local gateway at `http://localhost:5000`. Docker Desktop and a configured
 `services/.env` are required. Set `API_BASE_URL` before launching to use a
 different gateway.
-
+.\run_web.bat
 ---
 
 ### Option A: Running on a Physical Android Phone via USB

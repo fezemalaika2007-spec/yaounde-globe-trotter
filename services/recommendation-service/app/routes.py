@@ -16,16 +16,14 @@ Routes:
   GET  /recommendations               — Categorized recommendations (JWT required)
   POST /reseed                        — Reseed authentic Yaoundé destinations
 """
-import json
+import ipaddress
 import logging
 import os
 import smtplib
+import socket
 import threading
 import urllib.parse
 import urllib.request
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-import datetime
 
 from flask import Blueprint, request, jsonify, g, current_app, Response
 
@@ -230,8 +228,9 @@ def submit_rating(dest_id):
 
     # Use username as user_id for ratings (since JWT sub is username)
     user_id = username
+    canonical_dest_id = destination["id"]
 
-    result = upsert_rating(dest_id, user_id, rating_value)
+    result = upsert_rating(canonical_dest_id, user_id, rating_value)
 
     # Auto-create notification
     stars = "★" * rating_value + "☆" * (5 - rating_value)
@@ -298,8 +297,12 @@ def post_comment(dest_id):
         for d in all_d:
             if d.get("name", "").lower() == dest_id.lower() or d.get("id") == dest_id:
                 destination = d
-                dest_id = d["id"]
                 break
+
+    if not destination:
+        return jsonify({"error": "destination not found"}), 404
+
+    dest_id = destination["id"]
 
     data = request.get_json(silent=True) or {}
     text = (data.get("text") or "").strip()
@@ -412,11 +415,7 @@ def submit_feedback():
         logger.warning(f"Failed to create feedback notification: {e}")
 
     # Send email to developer in background thread
-    threading.Thread(
-        target=_send_feedback_email,
-        args=(username, category, subject, message),
-        daemon=True,
-    ).start()
+    _send_feedback_email(username, category, subject, message)
 
     return jsonify({"message": "feedback submitted successfully", "feedback": result}), 201
 
@@ -424,7 +423,9 @@ def submit_feedback():
 @recommendation_bp.route("/feedback", methods=["GET"])
 @token_required
 def list_feedback():
-    """List all feedback."""
+    """List all feedback (admin only)."""
+    if g.current_user != ADMIN_USERNAME:
+        return jsonify({"error": "admin access required"}), 403
     feedback_list = get_all_feedback()
     return jsonify(feedback_list), 200
 
@@ -432,7 +433,9 @@ def list_feedback():
 @recommendation_bp.route("/feedback/<feedback_id>/resolve", methods=["POST"])
 @token_required
 def resolve_feedback(feedback_id):
-    """Mark feedback as resolved."""
+    """Mark feedback as resolved (admin only)."""
+    if g.current_user != ADMIN_USERNAME:
+        return jsonify({"error": "admin access required"}), 403
     mark_feedback_resolved(feedback_id)
     return jsonify({"message": "feedback marked as resolved"}), 200
 
@@ -499,8 +502,11 @@ def get_recommendations():
 # ---------------------------------------------------------------------------
 
 @recommendation_bp.route("/import-urls", methods=["POST"])
+@token_required
 def import_urls():
     """Accept a JSON payload with a list of URLs and import destination metadata for each."""
+    if g.current_user != ADMIN_USERNAME:
+        return jsonify({"error": "admin access required"}), 403
     data = request.get_json(silent=True) or {}
     urls = data.get("urls", [])
     if isinstance(urls, str):
@@ -519,33 +525,73 @@ def import_urls():
         except Exception as e:
             logger.warning(f"Failed to import URL '{url}': {e}")
 
+    return jsonify({"imported_ids": imported_ids}), 200
+
+
+def _is_safe_public_url(url: str) -> bool:
+    """Return True only for http(s) URLs resolving to public IP addresses."""
+    try:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            return False
+        infos = socket.getaddrinfo(parsed.hostname, None)
+        for info in infos:
+            ip = ipaddress.ip_address(info[4][0])
+            if (
+                ip.is_private
+                or ip.is_loopback
+                or ip.is_link_local
+                or ip.is_multicast
+                or ip.is_reserved
+                or ip.is_unspecified
+            ):
+                return False
+        return True
+    except Exception:
+        return False
+
+
+_ALLOWED_IMAGE_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/gif",
+    "image/webp",
+    "image/avif",
+}
+
 
 @recommendation_bp.route("/api/image-proxy", methods=["GET"])
 def proxy_image():
     """Proxy external image requests (like Google CDN) to resolve CORS issues on web."""
     image_url = request.args.get("url", "").strip()
-    if not image_url or not image_url.startswith("http"):
-        return jsonify({"error": "Invalid URL"}), 400
+    if not _is_safe_public_url(image_url):
+        return jsonify({"error": "Invalid or disallowed URL"}), 400
 
     try:
         req = urllib.request.Request(
             image_url,
             headers={
                 "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-                "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+                "Accept": "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
             }
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
-            content_type = resp.headers.get("Content-Type", "image/jpeg")
-            image_data = resp.read()
+            content_type = (resp.headers.get("Content-Type", "") or "").split(";")[0].strip().lower()
+            if content_type not in _ALLOWED_IMAGE_TYPES:
+                return jsonify({"error": "Unsupported media type"}), 415
+            max_bytes = 10 * 1024 * 1024
+            image_data = resp.read(max_bytes + 1)
+            if len(image_data) > max_bytes:
+                return jsonify({"error": "Image too large"}), 413
             return Response(
                 image_data,
                 mimetype=content_type,
                 headers={
                     "Access-Control-Allow-Origin": "*",
-                    "Cache-Control": "public, max-age=86400"
+                    "Cache-Control": "public, max-age=86400",
+                    "X-Content-Type-Options": "nosniff",
                 }
             )
     except Exception as e:
         logger.warning(f"Image proxy failed for {image_url}: {e}")
-        return jsonify({"error": str(e)}), 500
+        return jsonify({"error": "Failed to fetch image"}), 502

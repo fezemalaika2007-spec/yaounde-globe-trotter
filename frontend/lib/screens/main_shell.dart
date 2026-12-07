@@ -8,7 +8,6 @@ import '../utils/destination_filters.dart';
 import '../widgets/destination_grid.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/shimmer_loading.dart';
-import 'home_screen.dart';
 
 import 'profile_screen.dart';
 import 'recommendations_screen.dart';
@@ -37,7 +36,7 @@ class _MainShellState extends State<MainShell> {
   // Lazily-created tab screens. Screens are only built the first time the
   // user visits them, so logging in only builds the Home tab instead of
   // firing network requests for ALL tabs at once (which froze the app).
-  final List<Widget?> _screens = List<Widget?>.filled(5, null);
+  final List<Widget?> _screens = List<Widget?>.filled(4, null);
 
   /// Non-null children for [IndexedStack]; unbuilt tabs render as an empty
   /// box so index alignment is preserved.
@@ -76,24 +75,18 @@ class _MainShellState extends State<MainShell> {
     late final Widget built;
     switch (index) {
       case 0:
-        built = HomeScreen(
-          onLocaleChanged: widget.onLocaleChanged,
-          onSwitchTab: _switchTo,
-        );
-        break;
-      case 1:
         built = _DestinationsTab(onLocaleChanged: widget.onLocaleChanged);
         break;
-      case 2:
+      case 1:
         built = RecommendationsScreen(
           onLocaleChanged: widget.onLocaleChanged,
-          onExplore: () => _switchTo(1),
+          onExplore: () => _switchTo(0),
         );
         break;
-      case 3:
+      case 2:
         built = FavoritesScreen(onLocaleChanged: widget.onLocaleChanged);
         break;
-      case 4:
+      case 3:
         built = ItinerariesScreen(onLocaleChanged: widget.onLocaleChanged);
         break;
       default:
@@ -252,11 +245,6 @@ class _MainShellState extends State<MainShell> {
     final theme = ThemeProvider();
 
     final navItems = [
-      _NavItem(
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: l10n.home,
-      ),
       _NavItem(
         icon: Icons.explore_outlined,
         selectedIcon: Icons.explore,
@@ -710,47 +698,16 @@ class _DestinationsTabState extends State<_DestinationsTab> {
     final query = _searchCtrl.text.trim().toLowerCase();
     if (query.isEmpty) {
       _filteredDestinations = List.from(_allDestinations);
-      setState(() {});
-      return;
-    }
-    _searchLive(query);
-  }
-
-  Future<void> _searchLive(String query) async {
-    try {
-      final liveResults = await _api.searchDestinations(query, limit: 12);
-      final merged = List<Map<String, dynamic>>.from(
-        _allDestinations.cast<Map<String, dynamic>>(),
-      );
-      for (final live in liveResults) {
-        if (live is! Map<String, dynamic>) continue;
-        if (!isDestinationValid(live)) continue;
-        final key = normalizeDestinationKey(live);
-        if (key.isEmpty) continue;
-        final alreadyExists = merged.any(
-          (m) => normalizeDestinationKey(m) == key,
-        );
-        if (!alreadyExists) {
-          merged.add(live);
-        }
-      }
-      _filteredDestinations = merged.where((d) {
+    } else {
+      _filteredDestinations = _allDestinations.where((d) {
         final name = (d['name'] ?? '').toString().toLowerCase();
         final desc = (d['description'] ?? '').toString().toLowerCase();
         final area = (d['area'] ?? '').toString().toLowerCase();
         final tags = (d['tags'] ?? []).join(' ').toLowerCase();
-        final searchable = '$name $desc $area $tags';
-        return searchable.contains(query);
+        return '$name $desc $area $tags'.contains(query);
       }).toList();
-      setState(() {});
-    } catch (_) {
-      _filteredDestinations = _allDestinations.where((d) {
-        final name = (d['name'] ?? '').toString().toLowerCase();
-        final desc = (d['description'] ?? '').toString().toLowerCase();
-        return name.contains(query) || desc.contains(query);
-      }).toList();
-      setState(() {});
     }
+    if (mounted) setState(() {});
   }
 
   List<dynamic> get _visibleDestinations {

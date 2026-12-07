@@ -5,6 +5,7 @@ Owns: users table (id, username, password_hash, email, is_verified, verification
 Owns: favorites table (id, user_id, destination_name, created_at)
 """
 import os
+import sys
 import uuid
 import datetime
 import json
@@ -91,7 +92,6 @@ def _load_env_if_needed():
 def get_connection(app=None):
     """Get a database connection (PostgreSQL in production, SQLite in test/offline mode)."""
     global _pool, _test_sqlite_conn
-    _load_env_if_needed()
 
     if app is None and has_app_context():
         app = current_app
@@ -107,6 +107,9 @@ def get_connection(app=None):
         if _test_sqlite_conn is None:
             _test_sqlite_conn = SQLiteWrapper(":memory:")
         return _test_sqlite_conn
+
+    if not os.environ.get("USE_REAL_DB_FOR_TESTS") and "pytest" not in sys.modules:
+        _load_env_if_needed()
 
     db_url = os.environ.get("USER_DATABASE_URL") or os.environ.get("DATABASE_URL", "")
     if app and app.config.get("DATABASE"):
@@ -170,7 +173,7 @@ def init_db(app=None):
         or os.environ.get("PYTEST_CURRENT_TEST")
         or os.environ.get("USE_SQLITE")
     )
-    if is_testing:
+    if is_testing and not os.environ.get("USE_REAL_DB_FOR_TESTS"):
         try:
             cur.execute("DROP TABLE IF EXISTS favorites")
             cur.execute("DROP TABLE IF EXISTS users")

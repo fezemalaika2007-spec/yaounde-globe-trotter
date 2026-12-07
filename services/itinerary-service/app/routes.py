@@ -81,6 +81,15 @@ def update_itinerary_route(itinerary_id):
     end_date = data.get("end_date")
     notes = data.get("notes")
 
+    if title is not None and (not isinstance(title, str) or not title.strip()):
+        return jsonify({"error": "title must be a non-empty string"}), 400
+    if destinations is not None and (not isinstance(destinations, list) or not destinations):
+        return jsonify({"error": "destinations must be a non-empty list"}), 400
+    if start_date is not None and (not isinstance(start_date, str) or not start_date.strip()):
+        return jsonify({"error": "start_date must be a non-empty string"}), 400
+    if end_date is not None and (not isinstance(end_date, str) or not end_date.strip()):
+        return jsonify({"error": "end_date must be a non-empty string"}), 400
+
     updated = update_itinerary(
         itinerary_id=itinerary_id,
         username=username,

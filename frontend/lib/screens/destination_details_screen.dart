@@ -465,7 +465,7 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
                 messenger.showSnackBar(
                   SnackBar(
                     content: Text(
-                      _isFav ? 'Removed from favorites' : 'Added to favorites',
+                      _isFav ? 'Added to favorites' : 'Removed from favorites',
                     ),
                   ),
                 );

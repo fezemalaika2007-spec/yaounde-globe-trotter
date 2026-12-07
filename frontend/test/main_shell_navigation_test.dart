@@ -60,8 +60,8 @@ void main() {
         final stack = tester.widget<IndexedStack>(
           find.byType(IndexedStack).first,
         );
-        expect(stack.index, 1);
-        expect(stack.children[1], isNot(isA<SizedBox>()));
+        expect(stack.index, 0);
+        expect(stack.children[0], isNot(isA<SizedBox>()));
         expect(find.byType(TextField), findsWidgets);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());

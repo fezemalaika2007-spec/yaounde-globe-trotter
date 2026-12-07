@@ -787,30 +787,26 @@ class ApiService {
 
   Future<List<Map<String, dynamic>>> getAllFeedback() async {
     final token = await getToken();
-    if (token == null) return [];
-    try {
-      final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.feedback}');
-      final response = await _get(uri, headers: _authHeaders(token));
-      final body = _decode(response);
-      if (response.statusCode == 200 && body is List) {
-        return List<Map<String, dynamic>>.from(body);
-      }
-    } catch (e) {
-      debugPrint('getAllFeedback error: $e');
+    if (token == null) throw ApiException(401, 'Authentication required');
+    final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.feedback}');
+    final response = await _get(uri, headers: _authHeaders(token));
+    final body = _decode(response);
+    if (response.statusCode == 200 && body is List) {
+      return List<Map<String, dynamic>>.from(body);
     }
-    return [];
+    throw ApiException(response.statusCode, _errorMessage(body));
   }
 
   Future<void> resolveFeedback(String feedbackId) async {
     final token = await getToken();
-    if (token == null) return;
-    try {
-      final uri = Uri.parse(
-        '${ApiConfig.baseUrl}${ApiConfig.feedback}/$feedbackId/resolve',
-      );
-      await _post(uri, headers: _authHeaders(token));
-    } catch (e) {
-      debugPrint('resolveFeedback error: $e');
+    if (token == null) throw ApiException(401, 'Authentication required');
+    final uri = Uri.parse(
+      '${ApiConfig.baseUrl}${ApiConfig.feedback}/$feedbackId/resolve',
+    );
+    final response = await _post(uri, headers: _authHeaders(token));
+    if (response.statusCode != 200) {
+      final body = _decode(response);
+      throw ApiException(response.statusCode, _errorMessage(body));
     }
   }
 
@@ -1039,15 +1035,15 @@ class ApiService {
 
   dynamic _decode(http.Response response) {
     try {
-      return jsonDecode(response.body);
+      return jsonDecode(utf8.decode(response.bodyBytes));
     } catch (_) {
       return {'error': 'Unexpected server response'};
     }
   }
 
   String _errorMessage(dynamic body) {
-    if (body is Map && body.containsKey('error')) {
-      return body['error'] as String;
+    if (body is Map && body['error'] != null) {
+      return body['error'].toString();
     }
     return 'An unexpected error occurred';
   }

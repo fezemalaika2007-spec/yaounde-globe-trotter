@@ -38,7 +38,13 @@ echo.
 echo === Starting static web server on http://localhost:8080 ===
 cd build\web
 echo Opening browser...
-start "" http://localhost:8080/
-python -m http.server 8080
+start "" /b cmd /c "timeout /t 2 /nobreak >nul & start "" http://localhost:8080/"
+if exist "%~dp0..\.venv\Scripts\python.exe" (
+    "%~dp0..\.venv\Scripts\python.exe" -m http.server 8080
+) else if exist "%~dp0.venv\Scripts\python.exe" (
+    "%~dp0.venv\Scripts\python.exe" -m http.server 8080
+) else (
+    python -m http.server 8080
+)
 
 endlocal

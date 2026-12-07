@@ -49,7 +49,7 @@ def _proxy(method: str, target_url: str) -> Response:
             url=target_url,
             headers=headers,
             params=params if params else None,
-            json=request.get_json(silent=True) or None,
+            json=request.get_json(silent=True),
             timeout=30,
         )
         # Return the backend service's response as-is with CORS headers
@@ -145,12 +145,12 @@ def get_destinations():
 
 @gateway_bp.route("/destinations/<dest_id>/rating", methods=["POST", "OPTIONS"])
 def submit_rating(dest_id):
-    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/destinations/{dest_id}/rating")
+    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/destinations/{quote(dest_id, safe='')}/rating")
 
 
 @gateway_bp.route("/destinations/<dest_id>/user-rating", methods=["GET", "OPTIONS"])
 def get_user_rating(dest_id):
-    return _proxy("GET", f"{RECOMMENDATION_SERVICE_URL}/destinations/{dest_id}/user-rating")
+    return _proxy("GET", f"{RECOMMENDATION_SERVICE_URL}/destinations/{quote(dest_id, safe='')}/user-rating")
 
 
 @gateway_bp.route("/recommendations", methods=["GET", "OPTIONS"])
@@ -179,12 +179,15 @@ def image_proxy():
 
 @gateway_bp.route("/destinations/<dest_id>/comments", methods=["GET", "POST", "OPTIONS"])
 def destination_comments(dest_id):
-    return _proxy("DYNAMIC", f"{RECOMMENDATION_SERVICE_URL}/destinations/{dest_id}/comments")
+    return _proxy("DYNAMIC", f"{RECOMMENDATION_SERVICE_URL}/destinations/{quote(dest_id, safe='')}/comments")
 
 
 @gateway_bp.route("/destinations/<dest_id>/comments/<comment_id>", methods=["PUT", "DELETE", "OPTIONS"])
 def destination_comment_detail(dest_id, comment_id):
-    return _proxy("DYNAMIC", f"{RECOMMENDATION_SERVICE_URL}/destinations/{dest_id}/comments/{comment_id}")
+    return _proxy(
+        "DYNAMIC",
+        f"{RECOMMENDATION_SERVICE_URL}/destinations/{quote(dest_id, safe='')}/comments/{quote(comment_id, safe='')}",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -198,7 +201,7 @@ def list_notifications():
 
 @gateway_bp.route("/notifications/<notif_id>/read", methods=["POST", "OPTIONS"])
 def read_notification(notif_id):
-    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/notifications/{notif_id}/read")
+    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/notifications/{quote(notif_id, safe='')}/read")
 
 
 @gateway_bp.route("/notifications/read-all", methods=["POST", "OPTIONS"])
@@ -217,7 +220,7 @@ def feedback():
 
 @gateway_bp.route("/feedback/<feedback_id>/resolve", methods=["POST", "OPTIONS"])
 def resolve_feedback(feedback_id):
-    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/feedback/{feedback_id}/resolve")
+    return _proxy("POST", f"{RECOMMENDATION_SERVICE_URL}/feedback/{quote(feedback_id, safe='')}/resolve")
 
 
 # ---------------------------------------------------------------------------
@@ -231,7 +234,7 @@ def chat_messages():
 
 @gateway_bp.route("/chat/messages/<msg_id>", methods=["PUT", "DELETE", "OPTIONS"])
 def chat_message_detail(msg_id):
-    return _proxy("DYNAMIC", f"{RECOMMENDATION_SERVICE_URL}/chat/messages/{msg_id}")
+    return _proxy("DYNAMIC", f"{RECOMMENDATION_SERVICE_URL}/chat/messages/{quote(msg_id, safe='')}")
 
 
 @gateway_bp.errorhandler(RequestEntityTooLarge)
@@ -312,4 +315,4 @@ def itineraries():
 
 @gateway_bp.route("/itineraries/<itinerary_id>", methods=["PUT", "DELETE", "OPTIONS"])
 def itinerary_detail(itinerary_id):
-    return _proxy("DYNAMIC", f"{ITINERARY_SERVICE_URL}/itineraries/{itinerary_id}")
+    return _proxy("DYNAMIC", f"{ITINERARY_SERVICE_URL}/itineraries/{quote(itinerary_id, safe='')}")

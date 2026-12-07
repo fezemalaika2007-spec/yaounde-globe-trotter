@@ -38,7 +38,7 @@ class _AdminFeedbackScreenState extends State<AdminFeedbackScreen> {
         setState(() {
           _feedbackList = [];
           _isLoading = false;
-          _error = null;
+          _error = e.toString();
         });
       }
     }

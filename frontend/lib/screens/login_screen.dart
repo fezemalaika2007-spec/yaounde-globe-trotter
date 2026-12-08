@@ -1,11 +1,10 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../config/google_auth_config.dart';
 import '../services/auth_provider.dart';
 import '../services/favorites_provider.dart';
-import '../services/analytics_service.dart';
 import '../utils/image_paths.dart';
 import '../widgets/auth_background.dart';
 import '../widgets/google_logo_widget.dart';
@@ -43,7 +42,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
     try {
       await AuthProvider().login(_usernameCtrl.text.trim(), _passwordCtrl.text);
-      await AnalyticsService().logLogin(method: 'password');
       await FavoritesProvider().loadFavorites().catchError((e) {
         debugPrint('Error loading favorites after login: $e');
       });
@@ -101,7 +99,6 @@ class _LoginScreenState extends State<LoginScreen> {
         idToken: idToken,
         accessToken: accessToken,
       );
-      await AnalyticsService().logLogin(method: 'google');
       if (mounted) {
         Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
       }
@@ -121,7 +118,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     return AuthBackground(
       backgroundPath: ImagePaths.loginBackground,
-      title: 'Yaounde.Trip · ${l10n.login}',
+      title: 'Yaounde.Trip Â· ${l10n.login}',
       onLocaleChanged: widget.onLocaleChanged,
       alignLeftOnWideScreen: true,
       child: Column(

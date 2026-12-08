@@ -7,7 +7,6 @@ import 'package:yaounde_trip/l10n/app_localizations.dart';
 import 'package:yaounde_trip/screens/main_shell.dart';
 import 'package:yaounde_trip/services/notification_provider.dart';
 
-import 'chat_test_helpers.dart';
 
 Future<void> _pumpNavigation(WidgetTester tester) async {
   await tester.pump();
@@ -67,7 +66,7 @@ void main() {
         await tester.pumpWidget(const SizedBox.shrink());
         NotificationProvider().stopPolling();
         await tester.pump();
-      }, () => MockClient((_) async => chatResponse([])));
+      }, () => MockClient((_) async => http.Response('[]', 200)));
     });
   }
 }

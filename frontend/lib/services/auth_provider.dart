@@ -30,7 +30,7 @@ class AuthProvider extends ChangeNotifier {
 
   /// Check whether a valid, non-expired stored token exists.
   Future<void> checkAuthStatus() async {
-    final username = await _api.getChatUsername();
+    final username = await _api.getTokenUsername();
     _username = username;
     _isLoggedIn = username != null;
     notifyListeners();
@@ -87,7 +87,7 @@ class AuthProvider extends ChangeNotifier {
   /// Log in with a Google ID token or Access token.
   Future<void> googleLogin({String? idToken, String? accessToken}) async {
     await _api.googleLogin(idToken: idToken, accessToken: accessToken);
-    _username = await _api.getChatUsername();
+    _username = await _api.getTokenUsername();
     _isLoggedIn = true;
     notifyListeners();
   }

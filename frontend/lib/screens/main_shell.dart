@@ -14,8 +14,6 @@ import 'recommendations_screen.dart';
 import 'itineraries_screen.dart';
 import 'favorites_screen.dart';
 import 'feedback_screen.dart';
-import 'analytics_dashboard_screen.dart';
-import '../services/analytics_service.dart';
 import '../widgets/notification_bell.dart';
 
 /// Breakpoint at which the sidebar switches from drawer to permanent.
@@ -137,23 +135,10 @@ class _MainShellState extends State<MainShell> {
         onSelected: (value) async {
           if (value == 'profile') {
             _showProfileSheet();
-          } else if (value == 'chat') {
-            Navigator.pushNamed(
-              context,
-              '/chat',
-              arguments: widget.onLocaleChanged,
-            );
           } else if (value == 'feedback') {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const FeedbackScreen()),
-            );
-          } else if (value == 'analytics') {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const AnalyticsDashboardScreen(),
-              ),
             );
           } else if (value == 'logout') {
             _logout();
@@ -165,22 +150,9 @@ class _MainShellState extends State<MainShell> {
             widget.onLocaleChanged(const Locale('fr'));
           } else if (value == 'toggle_theme') {
             await theme.toggleTheme();
-            AnalyticsService().logChangeTheme(
-              themeMode: theme.isDarkMode ? 'dark' : 'light',
-            );
           }
         },
         itemBuilder: (_) => [
-          PopupMenuItem(
-            value: 'chat',
-            child: const Row(
-              children: [
-                Icon(Icons.forum_outlined, size: 20, color: Colors.teal),
-                SizedBox(width: 8),
-                Text('Live Community Chat'),
-              ],
-            ),
-          ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: 'toggle_theme',
@@ -646,7 +618,6 @@ class _DestinationsTabState extends State<_DestinationsTab> {
 
   Future<void> _performLiveSearch(String query) async {
     try {
-      AnalyticsService().logSearch(searchTerm: query);
       final results = await _api.searchDestinations(query, limit: 12);
       final deduped = _deduplicateDestinations(results);
       if (mounted) {

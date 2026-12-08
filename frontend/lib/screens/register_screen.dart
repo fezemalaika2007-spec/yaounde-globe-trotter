@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/auth_provider.dart';
-import '../services/analytics_service.dart';
 import '../utils/image_paths.dart';
 import '../widgets/auth_background.dart';
 import 'verify_email_screen.dart';
@@ -72,7 +71,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _passwordCtrl.text,
         List.from(_selectedTags),
       );
-      await AnalyticsService().logSignUp(method: 'email');
       if (mounted) {
         Navigator.pushReplacement(
           context,
@@ -101,7 +99,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     return AuthBackground(
       backgroundPath: ImagePaths.registerBackground,
-      title: 'Yaounde.Trip · ${l10n.register}',
+      title: 'Yaounde.Trip Â· ${l10n.register}',
       onLocaleChanged: widget.onLocaleChanged,
       child: SingleChildScrollView(
         child: Column(

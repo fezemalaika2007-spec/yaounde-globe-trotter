@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
-import '../services/analytics_service.dart';
 
 class FeedbackScreen extends StatefulWidget {
   const FeedbackScreen({super.key});
@@ -19,9 +18,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   bool _isSubmitting = false;
 
   final List<Map<String, String>> _categories = [
-    {'value': 'feedback', 'label': '💬 General Feedback'},
-    {'value': 'bug', 'label': '🐛 Report a Bug'},
-    {'value': 'suggestion', 'label': '💡 Feature Suggestion'},
+    {'value': 'feedback', 'label': 'ðŸ’¬ General Feedback'},
+    {'value': 'bug', 'label': 'ðŸ› Report a Bug'},
+    {'value': 'suggestion', 'label': 'ðŸ’¡ Feature Suggestion'},
   ];
 
   @override
@@ -38,7 +37,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       '[GlobeTrotter ${_selectedCategory.toUpperCase()}] $subject',
     );
     final encodedBody = Uri.encodeComponent(
-      'Category: $_selectedCategory\n\n$message\n\n— Sent from GlobeTrotter App',
+      'Category: $_selectedCategory\n\n$message\n\nâ€” Sent from GlobeTrotter App',
     );
     final gmailUrl = Uri.parse(
       'https://mail.google.com/mail/?view=cm&to=fezemalaika2007@gmail.com&su=$encodedSubject&body=$encodedBody',
@@ -53,7 +52,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         path: 'fezemalaika2007@gmail.com',
         queryParameters: {
           'subject': '[GlobeTrotter ${_selectedCategory.toUpperCase()}] $subject',
-          'body': 'Category: $_selectedCategory\n\n$message\n\n— Sent from GlobeTrotter App',
+          'body': 'Category: $_selectedCategory\n\n$message\n\nâ€” Sent from GlobeTrotter App',
         },
       );
       try {
@@ -70,19 +69,18 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
     setState(() => _isSubmitting = true);
 
-    // 1. Try saving to backend (non-blocking — don't fail if backend is down)
+    // 1. Try saving to backend (non-blocking â€” don't fail if backend is down)
     try {
       await ApiService().submitFeedback(
         category: _selectedCategory,
         subject: subject,
         message: message,
       );
-      await AnalyticsService().logSubmitFeedback(category: _selectedCategory);
     } catch (_) {
-      // Backend save failed — that's OK, email delivery is the priority
+      // Backend save failed â€” that's OK, email delivery is the priority
     }
 
-    // 2. Open Gmail compose window — this is the PRIMARY delivery method
+    // 2. Open Gmail compose window â€” this is the PRIMARY delivery method
     await _openGmailCompose(subject, message);
 
     if (mounted) {
@@ -102,7 +100,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               ),
               SizedBox(height: 12),
               Text(
-                '👉 Just press "Send" in Gmail to deliver your feedback to the developer.',
+                'ðŸ‘‰ Just press "Send" in Gmail to deliver your feedback to the developer.',
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
               ),
             ],

@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,13 +16,6 @@ class RecommendationSection {
     required this.type,
     required this.items,
   });
-}
-
-class ChatAttachment {
-  final String url;
-  final String type;
-
-  const ChatAttachment({required this.url, required this.type});
 }
 
 /// Centralized service for all HTTP calls to the GlobeTrotter backend.
@@ -810,10 +802,8 @@ class ApiService {
     }
   }
 
-  static const int maxChatMediaBytes = 20 * 1024 * 1024;
-
-  /// Only used for display and ownership controls; the server verifies the JWT.
-  Future<String?> getChatUsername() async {
+  /// Extracts the `sub` username from a non-expired stored JWT.
+  Future<String?> getTokenUsername() async {
     final token = await getToken();
     if (token == null) return null;
     try {
@@ -834,198 +824,8 @@ class ApiService {
       }
       return claims['sub'] as String;
     } on FormatException {
-      debugPrint('Chat session is malformed; sign in again.');
       return null;
     }
-  }
-
-  Future<Map<String, String>> _chatWriteHeaders() async {
-    final token = await getToken();
-    if (token == null) {
-      throw ApiException(401, 'Please sign in to send community messages.');
-    }
-    return {'Content-Type': 'application/json', ..._authHeaders(token)};
-  }
-
-  dynamic _chatResponse(http.Response response, int expectedStatus) {
-    if (response.statusCode == 413) {
-      throw ApiException(413, 'Photos and videos must be 20 MB or smaller.');
-    }
-    dynamic body;
-    try {
-      body = jsonDecode(utf8.decode(response.bodyBytes));
-    } on FormatException {
-      throw ApiException(
-        response.statusCode,
-        'The chat server returned an invalid response '
-        '(HTTP ${response.statusCode}). Please try again.',
-      );
-    }
-    if (response.statusCode != expectedStatus) {
-      final error = body is Map ? body['error'] : null;
-      throw ApiException(
-        response.statusCode,
-        error is String ? error : 'Chat request failed. Please try again.',
-      );
-    }
-    return body;
-  }
-
-  /// Fetch a chronological page, optionally before an existing history cursor.
-  Future<List<Map<String, dynamic>>> getChatMessages({
-    int limit = 100,
-    String? beforeCreatedAt,
-    String? beforeId,
-  }) async {
-    if ((beforeCreatedAt == null) != (beforeId == null) ||
-        beforeCreatedAt == '' ||
-        beforeId == '') {
-      throw ApiException(400, 'A complete history cursor is required.');
-    }
-    final token = await getToken();
-    final headers = token != null ? _authHeaders(token) : <String, String>{};
-    final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.chat}').replace(
-      queryParameters: {
-        'limit': '$limit',
-        'before_created_at': ?beforeCreatedAt,
-        'before_id': ?beforeId,
-      },
-    );
-    final body = _chatResponse(await _get(uri, headers: headers), 200);
-    if (body is! List) {
-      throw ApiException(
-        502,
-        'The chat server returned an invalid message list.',
-      );
-    }
-    return [
-      for (final message in body)
-        if (message is Map<String, dynamic>)
-          message
-        else
-          throw ApiException(
-            502,
-            'The chat server returned an invalid message.',
-          ),
-    ];
-  }
-
-  Future<ChatAttachment> uploadChatMedia(
-    Uint8List bytes, {
-    required String filename,
-  }) async {
-    if (bytes.isEmpty || bytes.length > maxChatMediaBytes) {
-      throw ApiException(
-        413,
-        'Choose a non-empty photo or video of 20 MB or smaller.',
-      );
-    }
-    final headers = await _chatWriteHeaders();
-    headers.remove('Content-Type');
-    final request =
-        http.MultipartRequest(
-            'POST',
-            Uri.parse('${ApiConfig.baseUrl}${ApiConfig.chatUploads}'),
-          )
-          ..headers.addAll(headers)
-          ..files.add(
-            http.MultipartFile.fromBytes('file', bytes, filename: filename),
-          );
-    final client = http.Client();
-    try {
-      final response = await _guard(
-        client.send(request).then(http.Response.fromStream),
-        timeout: const Duration(minutes: 2),
-      );
-      final body = _chatResponse(response, 201);
-      if (body is Map<String, dynamic>) {
-        final url = body['media_url'];
-        final type = body['media_type'];
-        if (url is String &&
-            url.startsWith('/chat/media/') &&
-            (type == 'image' || type == 'video')) {
-          return ChatAttachment(url: url, type: type as String);
-        }
-      }
-      throw ApiException(
-        502,
-        'The chat server returned an invalid attachment.',
-      );
-    } finally {
-      client.close();
-    }
-  }
-
-  static Uri chatMediaUri(String mediaUrl) {
-    if (mediaUrl.startsWith('/chat/media/')) {
-      return Uri.parse('${ApiConfig.baseUrl}$mediaUrl');
-    }
-    final uri = Uri.parse(mediaUrl);
-    if (uri.scheme == 'https' || uri.scheme == 'http' || uri.scheme == 'data') {
-      return uri;
-    }
-    throw const FormatException('Unsupported chat attachment URL');
-  }
-
-  /// Send a new message or media/reply through the API gateway.
-  Future<Map<String, dynamic>> sendChatMessage(
-    String message, {
-    String? username,
-    String? mediaUrl,
-    String? mediaType,
-    String? replyToId,
-    String? replyToUsername,
-    String? replyToMessage,
-  }) async {
-    final headers = await _chatWriteHeaders();
-    final payload = jsonEncode({
-      'username': username ?? '',
-      'message': message,
-      'media_url': mediaUrl ?? '',
-      'media_type': mediaType ?? '',
-      'reply_to_id': replyToId ?? '',
-      'reply_to_username': replyToUsername ?? '',
-      'reply_to_message': replyToMessage ?? '',
-    });
-
-    final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.chat}');
-    final body = _chatResponse(
-      await _post(uri, headers: headers, body: payload),
-      201,
-    );
-    if (body is Map<String, dynamic> && body['id'] is String) return body;
-    throw ApiException(502, 'The chat server did not confirm your message.');
-  }
-
-  /// Edit an existing chat message.
-  Future<bool> editChatMessage(
-    String msgId,
-    String newText, {
-    String? username,
-  }) async {
-    final headers = await _chatWriteHeaders();
-    final payload = jsonEncode({
-      'message': newText,
-      'username': username ?? '',
-    });
-
-    final uri = Uri.parse(
-      '${ApiConfig.baseUrl}${ApiConfig.chat}/${Uri.encodeComponent(msgId)}',
-    );
-    _chatResponse(await _put(uri, headers: headers, body: payload), 200);
-    return true;
-  }
-
-  /// Delete a chat message.
-  Future<bool> deleteChatMessage(String msgId, {String? username}) async {
-    final headers = await _chatWriteHeaders();
-    final payload = jsonEncode({'username': username ?? ''});
-
-    final uri = Uri.parse(
-      '${ApiConfig.baseUrl}${ApiConfig.chat}/${Uri.encodeComponent(msgId)}',
-    );
-    _chatResponse(await _delete(uri, headers: headers, body: payload), 200);
-    return true;
   }
 
   // Helpers

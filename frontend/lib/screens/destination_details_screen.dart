@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/favorites_provider.dart';
 import '../services/api_service.dart';
-import '../services/analytics_service.dart';
 import '../utils/destination_filters.dart';
 import '../widgets/star_rating_widget.dart';
 import '../widgets/comment_section.dart';
@@ -32,11 +31,6 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
     _isFav = _favProvider.isFavorite(_dest['name'] ?? '');
     _favProvider.addListener(_onFavChange);
     _loadUserRating();
-    AnalyticsService().logViewDestination(
-      id: _dest['id']?.toString() ?? '',
-      name: _dest['name']?.toString() ?? 'Unknown',
-      category: _dest['category']?.toString(),
-    );
   }
 
   Future<void> _loadUserRating() async {
@@ -65,7 +59,7 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
         });
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Rating saved! ($newRating ★)')));
+        ).showSnackBar(SnackBar(content: Text('Rating saved! ($newRating â˜…)')));
       }
     } catch (e) {
       if (mounted) {
@@ -363,7 +357,7 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
           }),
         ),
         const SizedBox(height: 8),
-        // "Tap to expand" hint — makes the feature discoverable.
+        // "Tap to expand" hint â€” makes the feature discoverable.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
@@ -403,9 +397,9 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
     final String name = _dest['name'] ?? 'Destination';
     final String category = (_dest['category'] ?? '').toString();
     final parts = <String>[];
-    parts.add('$name${category.isNotEmpty ? ' — $category' : ''}');
+    parts.add('$name${category.isNotEmpty ? ' â€” $category' : ''}');
     if (total > 1) parts.add('Image ${index + 1} of $total');
-    return parts.join(' — ');
+    return parts.join(' â€” ');
   }
 
   /// Returns the real, full description of the destination.
@@ -413,7 +407,7 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
   /// Priority:
   ///   1. Long description generated on the backend from real Foursquare data.
   ///   2. Short description (real Foursquare description if any).
-  ///   3. Empty — caller decides what to show.
+  ///   3. Empty â€” caller decides what to show.
   String _realDescription() {
     final longDesc = (_dest['long_description'] ?? '').toString().trim();
     if (longDesc.isNotEmpty) return longDesc;
@@ -591,7 +585,7 @@ class _DestinationDetailScreenState extends State<DestinationDetailScreen> {
                       children: [
                         Text(
                           _userRating > 0
-                              ? 'Your Rating: $_userRating / 5 ★'
+                              ? 'Your Rating: $_userRating / 5 â˜…'
                               : 'Tap a star to rate this place',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
@@ -1147,7 +1141,7 @@ class _AddToItineraryDialogState extends State<_AddToItineraryDialog> {
                           style: const TextStyle(fontWeight: FontWeight.w600),
                         ),
                         subtitle: Text(
-                          '${it['start_date']} → ${it['end_date']} · ${dests.length} stops',
+                          '${it['start_date']} â†’ ${it['end_date']} Â· ${dests.length} stops',
                           style: theme.textTheme.bodySmall,
                         ),
                         trailing: alreadyAdded

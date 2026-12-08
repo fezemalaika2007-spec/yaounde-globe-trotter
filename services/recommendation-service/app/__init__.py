@@ -32,7 +32,5 @@ def create_app(config=None):
 
     from app.routes import recommendation_bp
     app.register_blueprint(recommendation_bp)
-    from app.chat import chat_bp
-    app.register_blueprint(chat_bp)
 
     return app
